@@ -1,0 +1,725 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Application Tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #f6f3fb;
+  --surface: #ffffff;
+  --fg: #1d1830;
+  --fg-secondary: #575270;
+  --fg-muted: #6f6a89;
+  --border-solid: #e5e0f2;
+  --gridline: #eee9f8;
+  --have: #1f9d6b;
+  --gap: #e8791a;
+  --accent: #7c3aed;
+  --accent2: #ec4899;
+  --font: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --sidebar-w: 340px;
+  --section-gap: 28px;
+  --card-radius: 14px;
+  --card-pad: 20px 22px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #120f1c;
+    --surface: #1d1929;
+    --fg: #f1eefb;
+    --fg-secondary: #bdb7d6;
+    --fg-muted: #9791b3;
+    --border-solid: #2f2943;
+    --gridline: #2a2540;
+    --have: #34c38a;
+    --gap: #ff9a4d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #120f1c;
+  --surface: #1d1929;
+  --fg: #f1eefb;
+  --fg-secondary: #bdb7d6;
+  --fg-muted: #9791b3;
+  --border-solid: #2f2943;
+  --gridline: #2a2540;
+  --have: #34c38a;
+  --gap: #ff9a4d;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; }
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+  line-height: 1.5;
+}
+a { color: inherit; }
+
+.layout { display: grid; grid-template-columns: 1fr var(--sidebar-w); gap: 0; min-height: 100vh; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar { border-left: none !important; border-top: 1px solid var(--border-solid); padding: 28px 16px 40px !important; }
+}
+.main { padding: 32px 32px 48px 20px; min-width: 0; }
+@media (max-width: 900px) { .main { padding: 24px 8px 32px; } }
+.sidebar { border-left: 1px solid var(--border-solid); padding: 32px 16px 48px 28px; min-width: 0; }
+
+.page-header { margin-bottom: 22px; }
+.page-header h1 {
+  font-family: var(--display);
+  font-size: 2.1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: color-mix(in srgb, var(--accent) 80%, var(--fg));
+  width: fit-content;
+  max-width: 100%;
+  text-wrap: balance;
+}
+.page-header p { color: var(--fg-secondary); font-size: 0.8rem; margin-top: 4px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.tab {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px; border-radius: 100px;
+  background: var(--surface); border: 1.5px solid var(--border-solid);
+  font-size: 0.85rem; font-weight: 600; color: var(--fg-secondary);
+  text-decoration: none; cursor: pointer;
+  transition: transform .12s, border-color .12s, box-shadow .12s;
+}
+.tab:hover { border-color: var(--t1); transform: translateY(-1px); }
+.tab:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+.tab-count {
+  font-family: var(--mono); font-size: 0.68rem; font-weight: 500;
+  padding: 1px 7px; border-radius: 100px;
+  background: color-mix(in srgb, var(--t1) 14%, transparent);
+  color: color-mix(in srgb, var(--t1) 70%, var(--fg));
+}
+.tab[aria-current="page"] {
+  background: var(--t1);
+  border-color: transparent; color: #fff;
+  box-shadow: 0 6px 16px -6px var(--t1);
+}
+.tab[aria-current="page"] .tab-count { background: rgba(255,255,255,0.25); color: #fff; }
+.view-blurb { font-size: 0.82rem; color: var(--fg-secondary); margin-bottom: 24px; }
+
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: var(--section-gap); }
+@media (max-width: 720px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 420px) { .stats-row { grid-template-columns: 1fr; } }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border-solid);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--card-radius); padding: 16px 18px 18px;
+}
+.stat-card.hero {
+  background: var(--accent);
+  border-color: transparent; color: #fff;
+}
+.stat-card.hero .stat-label, .stat-card.hero .stat-sub { color: rgba(255,255,255,0.9); }
+.stat-label { font-size: 0.675rem; font-weight: 700; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
+.stat-value { font-family: var(--display); font-size: 1.9rem; font-weight: 800; line-height: 1.15; }
+.stat-card.hero .stat-value { font-size: 2.4rem; }
+.stat-sub { font-size: 0.75rem; color: var(--fg-secondary); margin-top: 2px; }
+
+.section { margin-bottom: var(--section-gap); }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.section-title { font-family: var(--display); font-size: 1.05rem; font-weight: 700; color: var(--fg); }
+.card { background: var(--surface); border: 1px solid var(--border-solid); border-radius: var(--card-radius); padding: var(--card-pad); }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 680px) { .two-col { grid-template-columns: 1fr; } }
+.two-col .section-title { margin-bottom: 12px; }
+.empty { color: var(--fg-muted); font-size: 0.8rem; padding: 6px 0; }
+
+.fit-map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+@media (max-width: 680px) { .fit-map { grid-template-columns: 1fr; } }
+.fit-card {
+  display: block; text-decoration: none; color: inherit;
+  background: var(--surface); border: 1.5px solid var(--border-solid);
+  border-radius: var(--card-radius); padding: 18px 20px; position: relative; overflow: hidden;
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+.fit-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--t1); }
+.fit-card:hover { transform: translateY(-2px); border-color: var(--t1); box-shadow: 0 10px 22px -12px var(--t1); }
+.fit-card:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+.fit-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.fit-name { font-family: var(--display); font-weight: 800; font-size: 1.05rem; }
+.fit-score { font-family: var(--display); font-weight: 800; font-size: 1.5rem; color: color-mix(in srgb, var(--t1) 75%, var(--fg)); }
+.fit-sub { font-size: 0.72rem; color: var(--fg-secondary); margin-bottom: 10px; }
+.meter { height: 8px; border-radius: 100px; background: var(--gridline); overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 100px; background: var(--t1, var(--accent)); }
+.fit-gaps-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: var(--fg-muted); margin: 12px 0 6px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-block; padding: 2px 9px; border-radius: 100px;
+  font-size: 0.68rem; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+}
+.chip.has { background: color-mix(in srgb, var(--have) 13%, var(--surface)); color: color-mix(in srgb, var(--have) 70%, var(--fg)); border-color: color-mix(in srgb, var(--have) 35%, transparent); }
+.chip.gap { background: color-mix(in srgb, var(--gap) 13%, var(--surface)); color: color-mix(in srgb, var(--gap) 70%, var(--fg)); border-color: color-mix(in srgb, var(--gap) 40%, transparent); }
+
+.skills-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; padding-top: 2px; }
+.skill-legend { display: flex; gap: 14px; font-size: 0.72rem; color: var(--fg-secondary); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: middle; }
+.seg { display: inline-flex; background: var(--gridline); border-radius: 100px; padding: 3px; }
+.seg button {
+  font: inherit; font-size: 0.72rem; font-weight: 600; border: 0; background: transparent;
+  color: var(--fg-secondary); padding: 4px 12px; border-radius: 100px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fit-meter { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--gridline); }
+.fit-meter-label { font-size: 0.82rem; color: var(--fg-secondary); margin-bottom: 8px; }
+.fit-meter-label strong { color: var(--fg); font-family: var(--display); font-size: 1.05rem; }
+.sk-list { display: grid; gap: 8px; }
+.sk-row { display: grid; grid-template-columns: minmax(110px, 170px) 1fr 74px; align-items: center; gap: 10px; font-size: 0.8rem; }
+@media (max-width: 520px) { .sk-row { grid-template-columns: 100px 1fr 62px; } }
+.sk-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sk-track { height: 14px; border-radius: 100px; background: var(--gridline); overflow: hidden; }
+.sk-fill { height: 100%; border-radius: 100px; }
+.sk-row.has .sk-fill { background: var(--have); }
+.sk-row.gap .sk-fill { background: var(--gap); }
+.sk-row.gap .sk-name::before { content: "\2691 "; color: var(--gap); }
+.sk-count { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.78rem; }
+.sk-count span { font-weight: 500; color: var(--fg-muted); font-size: 0.68rem; margin-left: 4px; }
+.more-btn {
+  margin-top: 14px; font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer;
+  background: transparent; color: color-mix(in srgb, var(--accent) 70%, var(--fg));
+  border: 1.5px dashed var(--border-solid); border-radius: 100px; padding: 6px 14px;
+}
+.more-btn:hover { border-color: var(--accent); }
+
+.pace-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pace { display: flex; align-items: flex-end; gap: 6px; height: 150px; min-width: fit-content; }
+.pace-col { flex: 1 0 32px; min-width: 32px; max-width: 52px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+.pace-num { font-size: 0.7rem; font-weight: 700; color: var(--fg-secondary); }
+.pace-stack { width: 100%; max-width: 46px; display: flex; flex-direction: column-reverse; border-radius: 7px 7px 3px 3px; overflow: hidden; min-height: 3px; background: var(--gridline); }
+.pace-seg { width: 100%; }
+.pace-day { font-size: 0.62rem; color: var(--fg-muted); white-space: nowrap; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.7rem; color: var(--fg-secondary); }
+.legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+.fresh-item { display: grid; grid-template-columns: 1fr 70px auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gridline); font-size: 0.78rem; }
+.fresh-item:last-of-type { border-bottom: none; }
+.fresh-label { color: var(--fg-secondary); }
+.fresh-track { height: 8px; border-radius: 100px; background: var(--gridline); overflow: hidden; }
+.fresh-fill { height: 100%; border-radius: 100px; }
+.fresh-badge { font-size: 0.68rem; font-weight: 700; padding: 2px 10px; border-radius: 100px; white-space: nowrap; }
+.f-fresh .fresh-fill { background: var(--have); }
+.f-fresh .fresh-badge { background: color-mix(in srgb, var(--have) 14%, var(--surface)); color: color-mix(in srgb, var(--have) 70%, var(--fg)); }
+.f-recent .fresh-fill { background: var(--accent); }
+.f-recent .fresh-badge { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: color-mix(in srgb, var(--accent) 70%, var(--fg)); }
+.f-aging .fresh-fill { background: var(--gap); }
+.f-aging .fresh-badge { background: color-mix(in srgb, var(--gap) 14%, var(--surface)); color: color-mix(in srgb, var(--gap) 70%, var(--fg)); }
+.fresh-note { font-size: 0.7rem; color: var(--fg-muted); margin-top: 10px; }
+
+.sort { font-size: 0.72rem; color: var(--fg-secondary); display: inline-flex; align-items: center; gap: 6px; }
+.sort select { font: inherit; font-size: 0.75rem; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-solid); background: var(--surface); color: var(--fg); }
+.app-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-height: 480px; overflow-y: auto; border-radius: inherit; }
+table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+thead th {
+  text-align: left; font-weight: 700; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--fg-muted); padding: 12px 14px; border-bottom: 1px solid var(--border-solid);
+  position: sticky; top: 0; background: var(--surface); z-index: 2; white-space: nowrap;
+}
+tbody td { padding: 10px 14px; border-bottom: 1px solid var(--gridline); vertical-align: top; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+td.date-col { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--fg-muted); font-size: 0.75rem; }
+td.company-col { font-weight: 700; white-space: nowrap; }
+td.company-col a { text-decoration: underline; text-decoration-color: var(--border-solid); text-underline-offset: 3px; }
+td.role-col { min-width: 180px; }
+td.skills-col { min-width: 230px; }
+td.fit-col { white-space: nowrap; }
+.hide-cat .cat-col { display: none; }
+.cat-pill { display: inline-block; padding: 2px 9px; border-radius: 100px; font-size: 0.65rem; font-weight: 700; color: #fff; white-space: nowrap; }
+.fit-pill { display: inline-block; font-family: var(--mono); font-size: 0.7rem; font-weight: 500; padding: 2px 8px; border-radius: 6px; }
+.fit-hi { background: color-mix(in srgb, var(--have) 15%, var(--surface)); color: color-mix(in srgb, var(--have) 70%, var(--fg)); }
+.fit-mid { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: color-mix(in srgb, var(--accent) 70%, var(--fg)); }
+.fit-lo { background: color-mix(in srgb, var(--gap) 15%, var(--surface)); color: color-mix(in srgb, var(--gap) 70%, var(--fg)); }
+
+.sidebar-section { margin-bottom: 28px; padding-bottom: 24px; border-bottom: 1px solid var(--gridline); }
+.sidebar-section:last-child { border-bottom: none; padding-bottom: 0; }
+.sidebar-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-muted); margin-bottom: 14px; }
+.tip-card {
+  padding: 14px 16px; background: var(--surface); border: 1px solid var(--border-solid);
+  border-left: 4px solid var(--accent); border-radius: 12px; margin-bottom: 10px;
+}
+.tip-label { font-size: 0.7rem; font-weight: 700; color: color-mix(in srgb, var(--accent) 70%, var(--fg)); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+.tip-text { font-size: 0.8rem; color: var(--fg-secondary); line-height: 1.45; }
+.tip-text strong { color: var(--fg); font-weight: 700; }
+.tip-card.unf { border-left-color: var(--gap); }
+.tip-card.unf .tip-label { color: color-mix(in srgb, var(--gap) 70%, var(--fg)); }
+.unf-item { padding: 3px 0; display: flex; align-items: baseline; gap: 6px; max-height: 60px; }
+.unf-item span { color: var(--fg-muted); }
+.unf-check { flex-shrink: 0; cursor: pointer; position: relative; display: inline-flex; align-items: center; }
+.unf-check input { width: 14px; height: 14px; cursor: pointer; accent-color: var(--accent); }
+.sidebar-stat { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--gridline); font-size: 0.8rem; }
+.sidebar-stat:last-child { border-bottom: none; }
+.sidebar-stat-label { color: var(--fg-secondary); }
+.sidebar-stat-val { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.lead-label { font-size: 0.7rem; color: var(--fg-muted); margin: 12px 0 6px; }
+
+.updated-line { font-size: 0.65rem; color: var(--fg-muted); text-align: right; margin-top: 8px; font-style: italic; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fade { animation: fadeUp .35s ease both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+
+/* Dashboard-app additions */
+.loading { text-align: center; padding: 60px 20px; color: var(--fg-muted); }
+.loading-spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid var(--gridline); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; margin-right: 10px; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ai-btn { display: block; width: 100%; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; background: var(--accent); color: #fff; border: none; border-radius: 12px; padding: 11px 16px; margin-bottom: 14px; transition: opacity .15s; }
+.ai-btn:hover { opacity: 0.85; }
+.ai-btn:disabled { opacity: 0.5; cursor: wait; }
+.refresh-btn { background: transparent; border: 1.5px solid var(--border-solid); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 0.75rem; color: var(--fg-secondary); cursor: pointer; margin-left: 12px; vertical-align: middle; }
+.refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+.ai-badge { display: inline-block; font-size: 0.6rem; font-weight: 700; background: var(--accent); color: #fff; padding: 1px 6px; border-radius: 4px; margin-left: 6px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+<div class="main">
+  <div class="page-header">
+    <h1>Application Tracker <button class="refresh-btn" onclick="loadData()" title="Refresh data from files">&#8635; Refresh</button></h1>
+    <p>New grad roles &middot; May 2027 graduation &middot; F-1 / STEM OPT</p>
+  </div>
+
+  <nav class="tabs" id="tabs" aria-label="Role category"></nav>
+  <p class="view-blurb" id="view-blurb"></p>
+
+  <div id="view-body">
+    <div class="stats-row" id="stats-row"></div>
+
+    <div class="section" id="fit-map-section" hidden>
+      <div class="section-head"><div class="section-title">Fit map: pick a lane</div></div>
+      <div class="fit-map" id="fit-map"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><div class="section-title" id="skills-title"></div></div>
+      <div class="card">
+        <div id="fit-meter"></div>
+        <div class="skills-top">
+          <div class="skill-legend">
+            <span><span class="dot" style="background:var(--have)"></span>You have this</span>
+            <span><span class="dot" style="background:var(--gap)"></span>Gap to close</span>
+          </div>
+          <div class="seg" role="group" aria-label="Skill filter">
+            <button type="button" data-act="gaps-off" id="btn-all">All skills</button>
+            <button type="button" data-act="gaps-on" id="btn-gaps">Gaps only</button>
+          </div>
+        </div>
+        <div id="skills-body"></div>
+      </div>
+    </div>
+
+    <div class="two-col section">
+      <div>
+        <div class="section-title">Application pace</div>
+        <div class="card">
+          <div id="pace-chart"></div>
+          <div class="legend" id="pace-legend"></div>
+        </div>
+      </div>
+      <div>
+        <div class="section-title">Posting freshness</div>
+        <div class="card" id="freshness-chart"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title" id="table-title"></div>
+        <label class="sort">Sort
+          <select id="sort-select">
+            <option value="new">Newest first</option>
+            <option value="best">Best fit first</option>
+            <option value="worst">Biggest gaps first</option>
+          </select>
+        </label>
+      </div>
+      <div class="card" style="padding: 0;">
+        <div class="app-table-wrap">
+          <table id="app-table">
+            <thead><tr><th>Date</th><th>Company</th><th>Role</th><th class="cat-col">Category</th><th>Skills asked</th><th>Fit</th></tr></thead>
+            <tbody id="app-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="updated-line" id="updated-line"></div>
+</div>
+
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-section">
+    <div class="sidebar-title">Your edge</div>
+    <div id="sidebar-stats"></div>
+    <div id="sidebar-lead"></div>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-title">How to improve</div>
+    <button class="ai-btn" id="ai-btn" onclick="loadSuggestions()">&#10022; Get AI Analysis</button>
+    <div id="sidebar-tips"></div>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-title">Unfinished apps</div>
+    <div id="sidebar-unfinished"></div>
+  </div>
+</div>
+</div>
+
+<script>
+// ===== DATA — fetched from server =====
+let submitted = [];
+let unfinished = [];
+let mySkills = new Set();
+let skillAdvice = {};
+
+const CAT_COLOR = { 'SWE': '#2f5bea', 'Robotics': '#0b8a7f', 'ML / AI': '#d6247f' };
+const VIEWS = [
+  { id:'overview', label:'Overview', emoji:'\u{1f308}', cat:null,      accent:'#7c3aed', accent2:'#ec4899', blurb:'Everything in one place. Pick a lane to map your fit and find your gaps.' },
+  { id:'swe',      label:'SWE',      emoji:'\u{1f4bb}', cat:'SWE',     accent:'#2f5bea', accent2:'#4cc9f0', blurb:'General software, backend and full-stack new-grad roles.' },
+  { id:'robotics', label:'Robotics', emoji:'\u{1f916}', cat:'Robotics',accent:'#0b8a7f', accent2:'#7bc96f', blurb:'Autonomy, perception, SLAM and robot-software roles.' },
+  { id:'ml-ai',    label:'ML / AI',  emoji:'\u{1f9e0}', cat:'ML / AI', accent:'#d6247f', accent2:'#8b5cf6', blurb:'Model, vision and applied-AI roles.' },
+];
+
+function classify(role, skills) {
+  const sk = skills || [];
+  if (/robot|autonomy|perception|slam|lidar|motion|humanoid|calibrat|navigation/i.test(role)) return 'Robotics';
+  if (sk.some(s => /robotics|^ROS$|^SLAM$|^Autonomy$/i.test(s))) return 'Robotics';
+  if (/\b(ml|ai|cv|machine learning|computer vision|data science|model optimization|deep learning)\b|researcher/i.test(role)) return 'ML / AI';
+  if (sk.some(s => /^(Deep Learning|Model Serving|Model Optimization)$/.test(s))) return 'ML / AI';
+  if (/agent/i.test(role) && sk.some(s => /^(Agents|LLMs)$/.test(s))) return 'ML / AI';
+  return 'SWE';
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const ageDays = a => Math.round((new Date(a.date + 'T12:00:00') - new Date(a.posted + 'T12:00:00')) / 86400000);
+const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric' });
+const avg = arr => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+
+function skillStats(list) {
+  const m = {};
+  list.forEach(a => a.skills.forEach(s => { m[s] = (m[s] || 0) + 1; }));
+  return Object.entries(m)
+    .map(([skill, count]) => ({ skill, count, pct: list.length ? count / list.length * 100 : 0, has: mySkills.has(skill) }))
+    .sort((a, b) => b.count - a.count || a.skill.localeCompare(b.skill));
+}
+function fitOf(stats) {
+  const tot = stats.reduce((n, s) => n + s.count, 0);
+  const have = stats.filter(s => s.has).reduce((n, s) => n + s.count, 0);
+  return tot ? Math.round(have / tot * 100) : 0;
+}
+function roleFit(a) {
+  const have = a.skills.filter(s => mySkills.has(s)).length;
+  return { have, total: a.skills.length, pct: a.skills.length ? have / a.skills.length : 0 };
+}
+const companiesFor = (list, skill) => [...new Set(list.filter(a => a.skills.includes(skill)).map(a => a.company))];
+const joinMax = (arr, n) => arr.slice(0, n).join(', ') + (arr.length > n ? ' +' + (arr.length - n) + ' more' : '');
+
+let gapsOnly = false, showAll = false;
+const currentView = () => VIEWS.find(v => v.id === location.hash.slice(1)) || VIEWS[0];
+const listFor = v => v.cat ? submitted.filter(a => a.cat === v.cat) : submitted;
+const unfFor = v => v.cat ? unfinished.filter(u => u.cat === v.cat) : unfinished;
+
+function renderTabs(v) {
+  $('tabs').innerHTML = VIEWS.map(t => {
+    const n = listFor(t).length;
+    return `<a class="tab" href="#${t.id}" style="--t1:${t.accent};--t2:${t.accent2}"${t.id === v.id ? ' aria-current="page"' : ''}>
+      <span aria-hidden="true">${t.emoji}</span><span>${esc(t.label)}</span><span class="tab-count">${n}</span></a>`;
+  }).join('');
+  $('view-blurb').textContent = v.blurb;
+}
+
+function renderStats(v, list, unf, stats) {
+  const days = new Set(list.map(a => a.date)).size;
+  const reasons = {};
+  unf.forEach(u => { reasons[u.reason] = (reasons[u.reason] || 0) + 1; });
+  const unfSub = unf.length ? Object.entries(reasons).map(([r, n]) => n + ' ' + r).join(' · ') : 'all clear';
+  const ages = list.map(ageDays);
+  const have = stats.filter(s => s.has).length;
+  const tiles = [
+    { label:'Submitted', value:list.length, hero:true, sub:`across ${days} day${days === 1 ? '' : 's'}` },
+    { label:'Unfinished', value:unf.length, sub:unfSub },
+    { label:'Avg age at apply', value:avg(ages) + 'd', sub:`${ages.filter(d => d <= 7).length} applied within 7 days` },
+    { label:'Skills you have', value:`${have}/${stats.length}`, sub:`${stats.length - have} still to learn` },
+  ];
+  $('stats-row').innerHTML = tiles.map(t => `<div class="stat-card${t.hero ? ' hero' : ''}">
+    <div class="stat-label">${t.label}</div><div class="stat-value">${t.value}</div><div class="stat-sub">${esc(t.sub)}</div></div>`).join('');
+}
+
+function renderFitMap() {
+  $('fit-map').innerHTML = VIEWS.filter(v => v.cat).map(v => {
+    const list = listFor(v), stats = skillStats(list), fit = fitOf(stats);
+    const gaps = stats.filter(s => !s.has).slice(0, 3);
+    return `<a class="fit-card" href="#${v.id}" style="--t1:${v.accent};--t2:${v.accent2}">
+      <div class="fit-top"><div class="fit-name">${v.emoji} ${esc(v.label)}</div><div class="fit-score">${fit}%</div></div>
+      <div class="fit-sub">${list.length} submitted · ${unfFor(v).length} unfinished</div>
+      <div class="meter"><div class="meter-fill" style="width:${fit}%"></div></div>
+      <div class="fit-gaps-label">Top gaps</div>
+      <div class="chips">${gaps.length ? gaps.map(g => `<span class="chip gap">${esc(g.skill)} · ${g.count}</span>`).join('') : '<span class="chip has">No gaps</span>'}</div>
+    </a>`;
+  }).join('');
+}
+
+function renderSkills(v, list, stats) {
+  $('skills-title').textContent = v.cat ? `Most requested skills in ${v.cat} roles` : 'Most requested skills across all roles';
+  $('btn-all').setAttribute('aria-pressed', String(!gapsOnly));
+  $('btn-gaps').setAttribute('aria-pressed', String(gapsOnly));
+  if (!list.length) { $('fit-meter').innerHTML = ''; $('skills-body').innerHTML = '<div class="empty">No applications here yet.</div>'; return; }
+  const fit = fitOf(stats);
+  $('fit-meter').innerHTML = `<div class="fit-meter"><div class="fit-meter-label">You cover <strong>${fit}%</strong> of the skill mentions in these ${list.length} roles</div>
+    <div class="meter"><div class="meter-fill" style="width:${fit}%"></div></div></div>`;
+  const rows = gapsOnly ? stats.filter(s => !s.has) : stats;
+  const shown = showAll ? rows : rows.slice(0, 14);
+  const max = stats[0] ? stats[0].count : 1;
+  let html = rows.length ? '<div class="sk-list">' + shown.map(s => `<div class="sk-row ${s.has ? 'has' : 'gap'}">
+      <div class="sk-name" title="${esc(s.skill)}">${esc(s.skill)}</div>
+      <div class="sk-track"><div class="sk-fill" style="width:${(s.count / max * 100).toFixed(1)}%"></div></div>
+      <div class="sk-count">${s.count}<span>${Math.round(s.pct)}%</span></div></div>`).join('') + '</div>'
+    : '<div class="empty">No gaps here. Nice.</div>';
+  if (rows.length > 14) html += `<button type="button" class="more-btn" data-act="toggle-all">${showAll ? 'Show fewer' : 'Show all ' + rows.length}</button>`;
+  $('skills-body').innerHTML = html;
+}
+
+function renderPace(v, list) {
+  if (!submitted.length) { $('pace-chart').innerHTML = '<div class="empty">No data yet.</div>'; return; }
+  const dates = submitted.map(a => a.date).sort();
+  const days = [];
+  const d = new Date(dates[0] + 'T12:00:00'), end = new Date(dates[dates.length - 1] + 'T12:00:00');
+  while (d <= end) {
+    days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+    d.setDate(d.getDate() + 1);
+  }
+  const cats = v.cat ? [v.cat] : Object.keys(CAT_COLOR);
+  const perDay = days.map(day => {
+    const o = {}; cats.forEach(c => { o[c] = list.filter(a => a.date === day && a.cat === c).length; });
+    return { day, o, total: Object.values(o).reduce((a, b) => a + b, 0) };
+  });
+  const maxDay = Math.max(1, ...perDay.map(p => p.total));
+  $('pace-chart').innerHTML = '<div class="pace-wrap"><div class="pace">' + perDay.map(p => `<div class="pace-col">
+      <div class="pace-num">${p.total || ''}</div>
+      <div class="pace-stack" style="height:${p.total ? Math.round(p.total / maxDay * 100) : 3}px">${cats.map(c => p.o[c] ? `<div class="pace-seg" style="height:${p.o[c] / p.total * 100}%;background:${v.cat ? 'var(--accent)' : CAT_COLOR[c]}"></div>` : '').join('')}</div>
+      <div class="pace-day">${fmtDay(p.day)}</div></div>`).join('') + '</div></div>';
+  $('pace-legend').innerHTML = v.cat ? '' : cats.map(c => `<div class="legend-item"><div class="legend-swatch" style="background:${CAT_COLOR[c]}"></div>${c}</div>`).join('');
+}
+
+function renderFreshness(list) {
+  if (!list.length) { $('freshness-chart').innerHTML = '<div class="empty">No data yet.</div>'; return; }
+  const ages = list.map(ageDays);
+  const buckets = [
+    { label:'Within 3 days', n:ages.filter(x => x <= 3).length, cls:'f-fresh' },
+    { label:'4–7 days', n:ages.filter(x => x > 3 && x <= 7).length, cls:'f-fresh' },
+    { label:'8–14 days', n:ages.filter(x => x > 7 && x <= 14).length, cls:'f-recent' },
+    { label:'Over 14 days', n:ages.filter(x => x > 14).length, cls:'f-aging' },
+  ];
+  const oldest = list.reduce((m, a) => ageDays(a) > ageDays(m) ? a : m, list[0]);
+  $('freshness-chart').innerHTML = buckets.map(b => `<div class="fresh-item ${b.cls}">
+      <span class="fresh-label">${b.label}</span>
+      <div class="fresh-track"><div class="fresh-fill" style="width:${b.n / list.length * 100}%"></div></div>
+      <span class="fresh-badge">${b.n} app${b.n === 1 ? '' : 's'}</span></div>`).join('')
+    + `<div class="fresh-note">Average ${avg(ages)} days old when applied. Oldest: ${esc(oldest.company)} at ${ageDays(oldest)} days.</div>`;
+}
+
+function renderTable(v, list) {
+  $('table-title').textContent = v.cat ? `${v.cat} applications (${list.length})` : `All submitted applications (${list.length})`;
+  $('app-table').classList.toggle('hide-cat', !!v.cat);
+  const mode = $('sort-select').value;
+  const rows = [...list].reverse();
+  if (mode === 'best') rows.sort((a, b) => roleFit(b).pct - roleFit(a).pct);
+  if (mode === 'worst') rows.sort((a, b) => roleFit(a).pct - roleFit(b).pct);
+  $('app-tbody').innerHTML = rows.map(a => {
+    const f = roleFit(a);
+    const cls = f.pct >= 0.75 ? 'fit-hi' : f.pct >= 0.5 ? 'fit-mid' : 'fit-lo';
+    const company = a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">${esc(a.company)}</a>` : esc(a.company);
+    const chips = a.skills.map(s => `<span class="chip ${mySkills.has(s) ? 'has' : 'gap'}">${esc(s)}</span>`).join('');
+    return `<tr><td class="date-col">${fmtDay(a.date)}</td><td class="company-col">${company}</td><td class="role-col">${esc(a.role)}</td>
+      <td class="cat-col"><span class="cat-pill" style="background:${CAT_COLOR[a.cat]}">${a.cat}</span></td>
+      <td class="skills-col"><div class="chips">${chips}</div></td>
+      <td class="fit-col"><span class="fit-pill ${cls}">${f.have}/${f.total}</span></td></tr>`;
+  }).join('');
+}
+
+function renderSidebar(v, list, unf, stats) {
+  const gaps = stats.filter(s => !s.has), haves = stats.filter(s => s.has);
+  const rowsData = [
+    { label:'Fit score', val: list.length ? fitOf(stats) + '%' : '–' },
+    { label:'Skills you have', val: `${haves.length} of ${stats.length}` },
+    { label:'Top skill in demand', val: stats[0] ? stats[0].skill : '–' },
+    { label:'Biggest gap', val: gaps[0] ? `${gaps[0].skill} (${gaps[0].count})` : 'none' },
+    { label:'Avg age at apply', val: avg(list.map(ageDays)) + ' days' },
+  ];
+  $('sidebar-stats').innerHTML = rowsData.map(r => `<div class="sidebar-stat"><span class="sidebar-stat-label">${r.label}</span><span class="sidebar-stat-val">${esc(r.val)}</span></div>`).join('');
+  $('sidebar-lead').innerHTML = haves.length
+    ? `<div class="lead-label">Lead with these on your resume:</div><div class="chips">${haves.slice(0, 6).map(s => `<span class="chip has">${esc(s.skill)} · ${s.count}</span>`).join('')}</div>` : '';
+
+  const N = list.length;
+  const tips = gaps.slice(0, 4).map(g => {
+    const cos = companiesFor(list, g.skill);
+    const adv = skillAdvice[g.skill] || 'Add a small project or coursework bullet that shows it.';
+    return { label:`Close the ${g.skill} gap`, html:`<strong>${g.count} of ${N} roles</strong> ask for it (${esc(joinMax(cos, 4))}). ${esc(adv)}` };
+  });
+  const old = list.filter(a => ageDays(a) > 14);
+  if (N) tips.push(old.length
+    ? { label:'Apply faster', html:`Average posting age at apply is <strong>${avg(list.map(ageDays))} days</strong>. ${old.length} role${old.length === 1 ? ' was' : 's were'} over two weeks old (${esc(joinMax([...new Set(old.map(a => a.company))], 4))}). Aim for the first week.` }
+    : { label:'Great pace', html:`Average posting age at apply is <strong>${avg(list.map(ageDays))} days</strong> and none were over two weeks old. Keep it up.` });
+  if (unf.length) tips.push({ label:'Clear the unfinished queue', html:`<strong>${unf.length} application${unf.length === 1 ? '' : 's'}</strong> stuck: ${esc(joinMax([...new Set(unf.map(u => u.company))], 5))}. Budget 30 minutes for re-fills and account setup.` });
+  $('sidebar-tips').innerHTML = tips.map(t => `<div class="tip-card"><div class="tip-label">${esc(t.label)}</div><div class="tip-text">${t.html}</div></div>`).join('');
+
+  if (!unf.length) { $('sidebar-unfinished').innerHTML = '<div class="empty">Nothing stuck here</div>'; return; }
+  const groups = {};
+  unf.forEach(u => { (groups[u.reason] = groups[u.reason] || []).push(u); });
+  $('sidebar-unfinished').innerHTML = Object.entries(groups).map(([reason, items]) => `<div class="tip-card unf">
+      <div class="tip-label">${esc(reason)} (${items.length})</div>
+      <div class="tip-text">${items.map(i => `<div class="unf-item"><label class="unf-check"><input type="checkbox" data-link="${esc(i.link)}" data-company="${esc(i.company)}" onchange="markComplete(this)"><span class="checkmark"></span></label>${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.company)}</a>` : esc(i.company)} <span>· ${esc(i.role)}${v.cat ? '' : ' · ' + i.cat}</span></div>`).join('')}</div></div>`).join('');
+}
+
+function render() {
+  const v = currentView();
+  document.documentElement.style.setProperty('--accent', v.accent);
+  document.documentElement.style.setProperty('--accent2', v.accent2);
+  const list = listFor(v), unf = unfFor(v), stats = skillStats(list);
+  $('fit-map-section').hidden = !!v.cat;
+  renderTabs(v);
+  renderStats(v, list, unf, stats);
+  if (!v.cat) renderFitMap();
+  renderSkills(v, list, stats);
+  renderPace(v, list);
+  renderFreshness(list);
+  renderTable(v, list);
+  renderSidebar(v, list, unf, stats);
+  const body = $('view-body');
+  body.classList.remove('fade'); void body.offsetWidth; body.classList.add('fade');
+}
+
+window.addEventListener('hashchange', () => { gapsOnly = false; showAll = false; render(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'gaps-on') { gapsOnly = true; showAll = false; }
+  if (act === 'gaps-off') { gapsOnly = false; showAll = false; }
+  if (act === 'toggle-all') showAll = !showAll;
+  const v = currentView(), list = listFor(v);
+  renderSkills(v, list, skillStats(list));
+});
+$('sort-select').addEventListener('change', () => { const v = currentView(); renderTable(v, listFor(v)); });
+
+// ===== Mark unfinished as complete =====
+async function markComplete(cb) {
+  const link = cb.dataset.link;
+  const company = cb.dataset.company;
+  const item = cb.closest('.unf-item');
+  item.style.opacity = '0.5';
+  item.style.pointerEvents = 'none';
+  try {
+    const res = await fetch('/api/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(link ? { link } : { company }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      item.style.transition = 'opacity 0.3s, max-height 0.3s';
+      item.style.opacity = '0';
+      item.style.maxHeight = '0';
+      item.style.overflow = 'hidden';
+      setTimeout(() => loadData(), 400);
+    } else {
+      item.style.opacity = '1';
+      item.style.pointerEvents = '';
+      cb.checked = false;
+      alert('Error: ' + (data.error || 'Unknown'));
+    }
+  } catch (e) {
+    item.style.opacity = '1';
+    item.style.pointerEvents = '';
+    cb.checked = false;
+    alert('Network error');
+  }
+}
+
+// ===== Data loading from server =====
+async function loadData() {
+  if (!submitted.length) {
+    $('stats-row').innerHTML = '<div class="loading"><span class="loading-spinner"></span>Loading data from files…</div>';
+  }
+  try {
+    const res = await fetch('/api/data');
+    const data = await res.json();
+    submitted = data.submitted;
+    unfinished = data.unfinished;
+    mySkills = new Set(data.mySkills);
+    skillAdvice = data.skillAdvice;
+    submitted.forEach(a => { if (!a.cat) a.cat = classify(a.role, a.skills); });
+    unfinished.forEach(u => { if (!u.cat) u.cat = classify(u.role, []); });
+    render();
+    $('updated-line').textContent = 'Data as of ' + data.updated + ' · Live from outputs.md & unfinished.csv';
+  } catch (err) {
+    $('stats-row').innerHTML = '<div class="loading" style="color:var(--gap)">Failed to load data. Is the server running?<br><small>' + err.message + '</small></div>';
+  }
+}
+
+// ===== AI suggestions via Claude =====
+async function loadSuggestions() {
+  const btn = $('ai-btn');
+  btn.disabled = true;
+  btn.textContent = '✦ Analyzing with Claude…';
+
+  const v = currentView();
+  const list = listFor(v);
+  const stats = skillStats(list);
+  const gaps = stats.filter(s => !s.has).slice(0, 6).map(s => s.skill);
+  const fit = fitOf(stats);
+
+  try {
+    const res = await fetch('/api/suggestions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        view: v.id,
+        category: v.cat || 'all',
+        totalApps: list.length,
+        totalUnfinished: unfFor(v).length,
+        fitScore: fit,
+        gaps: gaps,
+        topSkills: stats.filter(s => s.has).slice(0, 5).map(s => s.skill),
+      })
+    });
+    const data = await res.json();
+    if (data.suggestions && data.suggestions.length) {
+      $('sidebar-tips').innerHTML = data.suggestions.map(t =>
+        `<div class="tip-card"><div class="tip-label">${esc(t.label)}${data.source === 'claude' ? '<span class="ai-badge">AI</span>' : ''}</div><div class="tip-text">${t.text}</div></div>`
+      ).join('');
+    }
+    btn.textContent = '✦ Refresh AI Analysis';
+  } catch (err) {
+    btn.textContent = '✦ Get AI Analysis';
+    console.error('Suggestions failed:', err);
+  }
+  btn.disabled = false;
+}
+
+// Initialize
+loadData();
+</script>
+
+</body>
+</html>

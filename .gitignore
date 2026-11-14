@@ -1,0 +1,25 @@
+# Personal documents
+*.pdf
+*.png
+auth.txt
+application-profile.md
+extra.md
+SKILL.md
+
+# Application data (contains personal info)
+outputs.md
+unfinished.csv
+job_search_*.csv
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Playwright MCP
+.playwright-mcp/
+
+# R
+.Rhistory
