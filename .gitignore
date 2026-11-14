@@ -10,6 +10,11 @@ SKILL.md
 outputs.md
 unfinished.csv
 job_search_*.csv
+responses.json
+
+# Gmail OAuth (secrets)
+credentials.json
+token.json
 
 # Python
 __pycache__/

@@ -345,6 +345,73 @@ def complete_unfinished(body):
     return {'ok': True, 'moved': {'company': m_company, 'role': m_role, 'date': today}}
 
 
+RESPONSES_FILE = BASE_DIR / 'responses.json'
+
+
+def get_responses():
+    if RESPONSES_FILE.exists():
+        return json.loads(RESPONSES_FILE.read_text())
+    return {'responses': [], 'last_scan': None}
+
+
+def update_response(body):
+    email_id = body.get('email_id', '').strip()
+    if not email_id:
+        return {'ok': False, 'error': 'Missing email_id'}
+
+    data = get_responses()
+    for r in data['responses']:
+        if r['email_id'] == email_id:
+            if 'checked' in body:
+                r['checked'] = bool(body['checked'])
+            if 'category' in body:
+                r['category'] = body['category']
+            if 'notes' in body:
+                r['notes'] = body['notes']
+            RESPONSES_FILE.write_text(json.dumps(data, indent=2))
+            return {'ok': True, 'response': r}
+
+    return {'ok': False, 'error': 'Response not found'}
+
+
+def trigger_scan(body):
+    days = body.get('days', 30)
+    try:
+        from gmail_scanner import scan_emails
+        new = scan_emails(days_back=days, verbose=False)
+        return {'ok': True, 'new_count': len(new)}
+    except SystemExit as e:
+        return {'ok': False, 'error': str(e)}
+    except Exception as e:
+        return {'ok': False, 'error': str(e)}
+
+
+def add_manual_response(body):
+    company = body.get('company', '').strip()
+    category = body.get('category', 'info').strip()
+    notes = body.get('notes', '').strip()
+    deadline = body.get('deadline', '').strip() or None
+
+    if not company:
+        return {'ok': False, 'error': 'Missing company'}
+
+    data = get_responses()
+    response = {
+        'email_id': f'manual-{datetime.now().strftime("%Y%m%d%H%M%S")}-{len(data["responses"])}',
+        'company': company,
+        'subject': notes or f'Manual entry: {category}',
+        'sender': 'manual',
+        'date': datetime.now().strftime('%Y-%m-%d %H:%M'),
+        'category': category,
+        'deadline': deadline,
+        'checked': False,
+        'snippet': notes,
+    }
+    data['responses'].insert(0, response)
+    RESPONSES_FILE.write_text(json.dumps(data, indent=2))
+    return {'ok': True, 'response': response}
+
+
 class Handler(BaseHTTPRequestHandler):
     def _cors_headers(self):
         self.send_header('Access-Control-Allow-Origin', '*')
@@ -382,6 +449,10 @@ class Handler(BaseHTTPRequestHandler):
             data = get_dashboard_data()
             self._json_response(data)
 
+        elif self.path == '/api/responses':
+            data = get_responses()
+            self._json_response(data)
+
         else:
             self.send_error(404)
 
@@ -399,6 +470,18 @@ class Handler(BaseHTTPRequestHandler):
 
         elif self.path == '/api/complete':
             result = complete_unfinished(body)
+            self._json_response(result, status=200 if result.get('ok') else 400)
+
+        elif self.path == '/api/responses/update':
+            result = update_response(body)
+            self._json_response(result, status=200 if result.get('ok') else 400)
+
+        elif self.path == '/api/responses/scan':
+            result = trigger_scan(body)
+            self._json_response(result, status=200 if result.get('ok') else 400)
+
+        elif self.path == '/api/responses/add':
+            result = add_manual_response(body)
             self._json_response(result, status=200 if result.get('ok') else 400)
 
         else:

@@ -1,6 +1,6 @@
 # Job Application Tracker
 
-A local dashboard for tracking job applications, analyzing skill gaps, and getting AI-powered career suggestions.
+A local dashboard for tracking job applications, analyzing skill gaps, scanning Gmail for responses, and getting AI-powered career suggestions.
 
 ![Dashboard](https://img.shields.io/badge/status-active-brightgreen)
 
@@ -11,6 +11,8 @@ A local dashboard for tracking job applications, analyzing skill gaps, and getti
 - **Fit scoring** — per-role and per-category (SWE, Robotics, ML/AI) fit percentages
 - **Application pace chart** — daily submission volume by category
 - **Posting freshness** — how old listings were when you applied
+- **Gmail response tracking** — scans inbox for replies from companies you applied to, classifies as offer/reject/interview/assessment/form, extracts deadlines
+- **Response checklist** — track action items with deadlines, filter by status, add manual entries
 - **AI suggestions** — one-click Claude-powered career advice based on your current stats
 - **Unfinished queue** — track and complete stuck applications with one checkbox
 
@@ -28,6 +30,27 @@ python server.py
 ```
 
 Opens `http://localhost:8742` in your browser.
+
+### Gmail integration (optional)
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com)
+2. Create a project and enable the **Gmail API**
+3. Create **OAuth 2.0 credentials** (Desktop app type)
+4. Download as `credentials.json` into this directory
+5. Install dependencies:
+   ```bash
+   pip install google-auth google-auth-oauthlib google-api-python-client
+   ```
+6. Authenticate (one-time):
+   ```bash
+   python gmail_scanner.py --auth
+   ```
+7. Click **Scan inbox** in the Responses tab, or run manually:
+   ```bash
+   python gmail_scanner.py --days 30 -v
+   ```
+
+The scanner matches emails against companies from your `outputs.md` and classifies them automatically. You can also add responses manually from the dashboard.
 
 ### Data format
 
@@ -56,7 +79,9 @@ Edit the top of `server.py` to customize:
 
 ## Architecture
 
-- `server.py` — Python HTTP server, parses data files, serves the dashboard, handles the AI suggestion endpoint
+- `server.py` — Python HTTP server, parses data files, serves the dashboard and API endpoints
 - `dashboard.html` — single-page dashboard with vanilla JS (no build step)
+- `gmail_scanner.py` — Gmail API integration, email classification, deadline extraction
+- `responses.json` — auto-generated response tracking data (gitignored)
 
-The AI suggestions endpoint calls the Claude CLI as a subprocess — no API key management needed if you're already authenticated.
+The AI suggestions endpoint calls the Claude CLI as a subprocess. The Gmail scanner uses OAuth2 with read-only scope.
