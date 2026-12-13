@@ -16,6 +16,7 @@ import argparse
 import base64
 import json
 import re
+import time
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -27,6 +28,36 @@ RESPONSES_FILE = BASE_DIR / 'responses.json'
 
 SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
 
+# Strong acknowledgement signals — "we got your app, we'll review it"
+ACK_PATTERNS = [
+    r'(application|submission).{0,30}(received|confirmed|submitted|is in)',
+    r'thank you for (applying|your (interest|application|time to apply))',
+    r'thanks for (applying|your interest)',
+    r'we (have |)(received|got) your (application|submission|resume)',
+    r'your application (has been |was |is )?(received|submitted)',
+    r'will (review|be review)',
+    r'team will review',
+    r'(will|we.ll) (be in touch|get back|reach out|contact you)',
+    r'if (there is|your).{0,40}(fit|match|align)',
+]
+
+# Strong rejection signals — explicit "not moving forward"
+REJECT_PATTERNS = [
+    r'decided (not to|to not) move forward',
+    r'decided to (pursue|move forward with) other candidates',
+    r'(will not|won.?t) be (moving|proceeding|advancing) (forward )?with your',
+    r'not (moving|going) forward with your',
+    r'we.ve (decided|chosen) to move forward with other',
+    r'move forward with other candidates',
+    r'not selected for',
+    r'regret to inform',
+    r'unfortunately.{0,60}(not|unable|won.?t)',
+    r'unable to offer you',
+    r'not the right fit at this time',
+    r'position has been filled',
+    r'we.ve determined that there isn',
+]
+
 # Classification patterns (order matters — first match wins)
 PATTERNS = [
     ('offer', [
@@ -36,60 +67,32 @@ PATTERNS = [
         r'welcome (to the team|aboard)',
         r'we.?d like to offer you',
     ]),
-    ('reject', [
-        r'unfortunately',
-        r'not (moving|going) forward',
-        r'(will not|won.?t) be (moving|proceeding|advancing)',
-        r'other candidates',
-        r'not selected',
-        r'regret to inform',
-        r'decided (not )?to (pursue|move forward with) other',
-        r'position has been filled',
-        r'after careful (consideration|review)',
-        r'we (have |will )?(not |un)?(be )?(able to |)(proceed|advance|continue)',
-        r'not the right fit',
-        r'will not be able to',
-        r'your application.*not',
-        r'unable to offer',
-    ]),
     ('assessment', [
-        r'(coding |technical |online )?(assessment|challenge|test|exercise)',
+        r'invited?.{0,20}(to )?(complete|take).{0,20}(assessment|challenge|test)',
+        r'(coding |technical |online )(assessment|challenge|test|exercise)',
         r'hackerrank',
         r'codility',
         r'codesignal',
+        r'coderbyte',
         r'leetcode',
-        r'take.?home',
-        r'complete (the |this |your )?(following |)(assignment|project|task)',
-        r'please complete',
+        r'take.?home (assignment|project|challenge|test)',
         r'timed (assessment|test|challenge)',
     ]),
     ('interview', [
         r'(phone|video|virtual|onsite|on-site|technical|behavioral|final|first|second) (screen|interview|round)',
-        r'schedule.{0,30}(interview|call|chat|meeting)',
+        r'schedule.{0,30}interview',
         r'interview.{0,30}(schedule|invitation|invite)',
         r'like to (schedule|set up|arrange).{0,30}(interview|call|conversation)',
-        r'meet with (our |the )?(team|hiring|recruiter)',
-        r'next (step|stage|round)',
-        r'(recruiter|hiring manager).{0,20}(call|chat|connect)',
-        r'calendly',
-        r'book.{0,20}(time|slot|meeting)',
+        r'calendly\.com',
+        r'book.{0,20}(time|slot).{0,20}(interview|meeting)',
+        r'congratulations.{0,40}moving forward.{0,40}interview',
     ]),
     ('form', [
-        r'(complete|fill|submit).{0,30}(form|application|questionnaire|survey|paperwork)',
         r'background check',
-        r'additional (information|documents|details)',
-        r'action required',
-        r'verify your',
-        r'upload.{0,20}(document|transcript|resume|id)',
-        r'sign.{0,20}(document|agreement|form|nda)',
+        r'action required.{0,40}(form|document|complete)',
         r'docusign',
-        r'please (provide|submit|upload|complete)',
-    ]),
-    ('info', [
-        r'(application|submission).{0,20}(received|confirmed|submitted)',
-        r'thank you for (applying|your (interest|application))',
-        r'we (have |)(received|got) your',
-        r'confirmation',
+        r'upload.{0,20}(document|transcript|id)',
+        r'sign.{0,20}(agreement|nda|form)',
     ]),
 ]
 
@@ -129,7 +132,7 @@ def get_gmail_service():
                 )
             from google_auth_oauthlib.flow import InstalledAppFlow
             flow = InstalledAppFlow.from_client_secrets_file(str(CREDENTIALS_FILE), SCOPES)
-            creds = flow.run_local_server(port=0)
+            creds = flow.run_local_server(port=8741, redirect_uri_trailing_slash=False)
         TOKEN_FILE.write_text(creds.to_json())
 
     return build('gmail', 'v1', credentials=creds)
@@ -181,13 +184,28 @@ def build_company_query(companies, after_date=None):
 
 
 def classify_email(subject, body_text):
-    """Classify an email based on subject + body content."""
+    """Classify an email based on subject + body content.
+
+    Uses a two-pass approach: first checks for strong category signals
+    (offer, assessment, interview, form), then distinguishes between
+    genuine rejections and simple acknowledgements.
+    """
     text = (subject + ' ' + body_text).lower()
 
+    # Pass 1: check for unambiguous categories
     for category, patterns in PATTERNS:
         for pat in patterns:
             if re.search(pat, text, re.IGNORECASE):
                 return category
+
+    # Pass 2: distinguish reject vs. acknowledgement
+    is_ack = any(re.search(p, text, re.IGNORECASE) for p in ACK_PATTERNS)
+    is_reject = any(re.search(p, text, re.IGNORECASE) for p in REJECT_PATTERNS)
+
+    if is_reject:
+        return 'reject'
+    if is_ack:
+        return 'ack'
 
     return 'info'
 
@@ -314,7 +332,7 @@ def scan_emails(days_back=30, verbose=False):
     if verbose:
         print(f'Query: {query[:200]}...' if len(query) > 200 else f'Query: {query}')
 
-    # Fetch messages
+    # Fetch messages (limit to 200 to stay within quota)
     all_messages = []
     page_token = None
     while True:
@@ -325,7 +343,7 @@ def scan_emails(days_back=30, verbose=False):
         messages = result.get('messages', [])
         all_messages.extend(messages)
         page_token = result.get('nextPageToken')
-        if not page_token or len(all_messages) >= 500:
+        if not page_token or len(all_messages) >= 200:
             break
 
     if verbose:
@@ -335,50 +353,81 @@ def scan_emails(days_back=30, verbose=False):
     existing = load_responses()
     seen_ids = {r['email_id'] for r in existing['responses']}
 
+    # Skip marketing/promo subjects
+    SPAM_PATTERNS = re.compile(
+        r'(deals|sale|discount|coupon|promo|shop |unsubscribe|advent calendar'
+        r'|priority match|your .* profile|weekly digest|newsletter'
+        r'|was viewed by|tips for|must master|career advice'
+        r'|verification code|is hiring for|other jobs you may'
+        r'|uber eats|star finds|share your opinion)',
+        re.IGNORECASE,
+    )
+    SPAM_SENDERS = re.compile(
+        r'(jobalerts-noreply@linkedin\.com|store-news@amazon\.com'
+        r'|messages-noreply@linkedin\.com)',
+        re.IGNORECASE,
+    )
+
     new_responses = []
-    for msg_ref in all_messages:
-        msg_id = msg_ref['id']
-        if msg_id in seen_ids:
-            continue
+    fetch_count = 0
+    try:
+        for msg_ref in all_messages:
+            msg_id = msg_ref['id']
+            if msg_id in seen_ids:
+                continue
 
-        msg = service.users().messages().get(
-            userId='me', id=msg_id, format='full'
-        ).execute()
+            # Rate limit: pause every 10 fetches to stay under quota
+            fetch_count += 1
+            if fetch_count % 10 == 0:
+                time.sleep(4)
 
-        headers = msg.get('payload', {}).get('headers', [])
-        sender = get_header(headers, 'From')
-        subject = get_header(headers, 'Subject')
-        date_str = get_header(headers, 'Date')
+            msg = service.users().messages().get(
+                userId='me', id=msg_id, format='full'
+            ).execute()
 
-        company = match_company(sender, subject, companies)
-        if not company:
-            continue
+            headers = msg.get('payload', {}).get('headers', [])
+            sender = get_header(headers, 'From')
+            subject = get_header(headers, 'Subject')
+            date_str = get_header(headers, 'Date')
 
-        body = extract_body(msg.get('payload', {}))
-        category = classify_email(subject, body)
-        deadline = extract_deadline(body) if category in ('assessment', 'form') else None
+            company = match_company(sender, subject, companies)
+            if not company:
+                continue
 
-        # Parse date
-        try:
-            email_date = parsedate_to_datetime(date_str).strftime('%Y-%m-%d %H:%M')
-        except Exception:
-            email_date = datetime.now().strftime('%Y-%m-%d %H:%M')
+            # Skip marketing/promo emails
+            if SPAM_PATTERNS.search(subject) or SPAM_SENDERS.search(sender):
+                if verbose:
+                    print(f'  [SKIP] {company}: {subject[:60]}')
+                continue
 
-        response = {
-            'email_id': msg_id,
-            'company': company,
-            'subject': subject[:200],
-            'sender': sender[:200],
-            'date': email_date,
-            'category': category,
-            'deadline': deadline,
-            'checked': False,
-            'snippet': msg.get('snippet', '')[:300],
-        }
+            body = extract_body(msg.get('payload', {}))
+            category = classify_email(subject, body)
+            deadline = extract_deadline(body) if category in ('assessment', 'form') else None
 
-        new_responses.append(response)
+            # Parse date
+            try:
+                email_date = parsedate_to_datetime(date_str).strftime('%Y-%m-%d %H:%M')
+            except Exception:
+                email_date = datetime.now().strftime('%Y-%m-%d %H:%M')
+
+            response = {
+                'email_id': msg_id,
+                'company': company,
+                'subject': subject[:200],
+                'sender': sender[:200],
+                'date': email_date,
+                'category': category,
+                'deadline': deadline,
+                'checked': False,
+                'snippet': msg.get('snippet', '')[:300],
+            }
+
+            new_responses.append(response)
+            if verbose:
+                print(f'  [{category.upper()}] {company}: {subject[:60]}')
+    except Exception as e:
         if verbose:
-            print(f'  [{category.upper()}] {company}: {subject[:60]}')
+            print(f'\nStopped early ({e}), saving {len(new_responses)} responses found so far.')
 
     # Merge with existing
     existing['responses'].extend(new_responses)

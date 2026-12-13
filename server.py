@@ -135,32 +135,48 @@ def parse_unfinished_csv():
     text = path.read_text()
     reader = csv.DictReader(io.StringIO(text))
     for row in reader:
-        link = row.get('Link', '').strip()
-        company = row.get('Company', '').strip()
-        role = row.get('Role', '').strip()
-        reason = row.get('Reason', '').strip()
+        link = (row.get('Link') or '').strip()
+        company = (row.get('Company') or '').strip()
+        role = (row.get('Role') or '').strip()
+        reason = (row.get('Reason') or '').strip()
         if not company:
             continue
-        short_reason = reason
-        if 'captcha' in reason.lower() or 'hcaptcha' in reason.lower() or 'recaptcha' in reason.lower():
-            short_reason = 'CAPTCHA'
-        elif 'account' in reason.lower() or 'workday' in reason.lower() or 'portal' in reason.lower():
-            short_reason = 'Account needed'
-        elif 'one-click' in reason.lower() or 'click submit' in reason.lower() or 'click' in reason.lower():
-            short_reason = 'One-click submit'
-        elif 're-fill' in reason.lower() or 'full re-fill' in reason.lower() or 'full fill' in reason.lower():
-            short_reason = 'Re-fill needed'
-        elif 'transcript' in reason.lower() or 'upload' in reason.lower():
-            short_reason = 'Re-fill needed'
-        elif 'signature' in reason.lower() or 'type' in reason.lower():
-            short_reason = 'One-click submit'
+        # Unquoted commas in the free-text reason spill into extra columns; stitch them back
+        extra = row.get(None)
+        if extra:
+            reason = ', '.join([reason] + [c.strip() for c in extra])
+        short_reason, actionable = bucket_reason(reason)
         rows.append({
             'company': company,
             'role': role,
             'reason': short_reason,
+            'detail': reason,
+            'actionable': actionable,
             'link': link,
         })
     return rows
+
+
+# (bucket, actionable, pattern) — first match wins, so order matters
+# e.g. "posting closed (Workday 404)" must hit Posting closed before Login / account
+REASON_BUCKETS = [
+    ('On hold', True, r'on hold'),
+    ('Already applied', False, r'already applied'),
+    ('Posting closed', False, r'closed|expired|no longer|not found|taken down|not open|\b40[14]\b|\b410\b|unposted'),
+    ('No matching role', False, r'no new.grad|no .*posting found'),
+    ('Ineligible', False, r'ineligible|sponsorship|work authorization|export control|clearance|graduat|not a fit|not clearly|requires (?:current )?(?:phd|ee)'),
+    ('CAPTCHA', True, r'captcha'),
+    ('Needs your submit', True, r'filled|attestation|one-click|click submit|signature|tick'),
+    ('Login / account', True, r'login|account|portal|password|sign.?in'),
+    ('Re-fill needed', True, r're-?fill|full fill|transcript|upload'),
+]
+
+
+def bucket_reason(reason):
+    for label, actionable, pattern in REASON_BUCKETS:
+        if re.search(pattern, reason, re.IGNORECASE):
+            return label, actionable
+    return 'Other', True
 
 
 def assign_skills(role_title):
@@ -229,6 +245,8 @@ def get_dashboard_data():
             'company': row['company'],
             'role': row['role'],
             'reason': row['reason'],
+            'detail': row['detail'],
+            'actionable': row['actionable'],
             'link': row['link'],
             'cat': cat,
         })
@@ -412,6 +430,21 @@ def add_manual_response(body):
     return {'ok': True, 'response': response}
 
 
+def reclassify_responses():
+    """Re-classify all responses using the updated classifier."""
+    from gmail_scanner import classify_email
+    data = get_responses()
+    changed = 0
+    for r in data['responses']:
+        old_cat = r['category']
+        new_cat = classify_email(r.get('subject', ''), r.get('snippet', ''))
+        if new_cat != old_cat:
+            r['category'] = new_cat
+            changed += 1
+    RESPONSES_FILE.write_text(json.dumps(data, indent=2))
+    return {'ok': True, 'changed': changed, 'total': len(data['responses'])}
+
+
 class Handler(BaseHTTPRequestHandler):
     def _cors_headers(self):
         self.send_header('Access-Control-Allow-Origin', '*')
@@ -483,6 +516,10 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == '/api/responses/add':
             result = add_manual_response(body)
             self._json_response(result, status=200 if result.get('ok') else 400)
+
+        elif self.path == '/api/responses/reclassify':
+            result = reclassify_responses()
+            self._json_response(result)
 
         else:
             self.send_error(404)

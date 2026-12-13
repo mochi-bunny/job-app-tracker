@@ -1,29 +1,22 @@
-# Personal documents
+# Personal documents (resume, transcripts, screenshots)
 *.pdf
 *.png
+
+# Secrets: account passwords and Gmail OAuth
 auth.txt
-application-profile.md
-extra.md
-SKILL.md
-
-# Application data (contains personal info)
-outputs.md
-unfinished.csv
-job_search_*.csv
-responses.json
-
-# Gmail OAuth (secrets)
-credentials.json
-token.json
+credentials*.json
+token*.json
 
 # Python
 __pycache__/
 *.pyc
+.venv/
+venv/
 
 # macOS
 .DS_Store
 
-# Playwright MCP
+# Playwright MCP logs
 .playwright-mcp/
 
 # R

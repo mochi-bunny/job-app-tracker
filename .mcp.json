@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "win1": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--browser", "chrome", "--user-data-dir", "${HOME}/pw-win1"]
+    },
+    "win2": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--browser", "chrome", "--user-data-dir", "${HOME}/pw-win2"]
+    },
+    "win3": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--browser", "chrome", "--user-data-dir", "${HOME}/pw-win3"]
+    },
+    "fo": {
+      "type": "http",
+      "url": "https://mcp.api.wajo.ai/fo"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+- [User Profile](user-profile.md) — Megha Manoj, MS CS at Northeastern, May 2027 grad, F-1 visa, robotics/ML focus
+- [Job Board Resources](reference-job-boards.md) — GitHub trackers, aggregators, LinkedIn search tips, companies to target next
+- [Application Process Feedback](feedback-application-process.md) — Output fields, skip defense/clearance, be honest about skills, FDE roles OK
+- [Job Search Status](project-job-search-status.md) — 53 apps submitted as of Nov 10 2026, next targets are direct-portal companies
+- [High School Info](user-high-school.md) — Fahaheel Al Watanieh Indian Private School, Kuwait, class of 2020
+- [Standardized Tests](user-standardized-tests.md) — Never took SAT/ACT/GRE, always select "Did not take"; Doctorate GPA = N/A
+- [Agent Instructions](feedback-agent-instructions.md) — Agents must read source files (application-profile.md, auth.txt, extra.md, SKILL.md) directly, not rely on prompt summaries
+- [New Tabs for Applications](feedback-new-tabs.md) — Always open each application in a separate browser tab; never navigate away from a completed app
+- [Review Autofill Carefully](feedback-review-autofill.md) — Check for merged sections in role descriptions, don't accept broken skills dropdowns without trying harder
+- [Workday Skills Enter Key](feedback-workday-skills-enter.md) — Must press Enter after typing in Workday skills dropdown to trigger search API
+- [Login Lockout](feedback-login-lockout.md) — Stop after failed ATS login, no retries/resets; NVIDIA: user logs in manually, then apply
+- [GelSight AI Usage](user-gelsight-ai-usage.md) — Used Claude to port FlyCapture SDK C++→C# at GelSight; for 'where AI helped' essays
+- [Parallel Browsers](reference-parallel-browsers.md) — win1/win2/win3 Playwright servers, separate Chrome profiles, one per subagent
+- [Rebalance Idle Windows](feedback-rebalance-windows.md) — When a window's agent finishes, reassign queued roles or find new ones for it
+- [LinkedIn SSO](feedback-linkedin-sso.md) — Use Sign in with LinkedIn (auth.txt) when no sign-up/no account exists; one attempt
+- [Gmail Verification](feedback-gmail-verification.md) — Fetch ATS verification links/codes from read-only Gmail to finish blocked sign-ups
+- [Talent Networks](project-talent-networks.md) — Joining company talent communities, logged in talent_networks.md; batch 1 started Dec 10 2026
